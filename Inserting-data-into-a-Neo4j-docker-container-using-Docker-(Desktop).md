@@ -1,0 +1,17 @@
+When using a Neo4j database instance using Neo4j Desktop on the host machine, data can be inserted directly using the `--seedLocal` option of the Arvisan Input Parser. This option uses Neo4j Admin Tools, which makes importing data very quick (couple of seconds). Seeding to a remote Neo4j database instance is also possible (for example a Docker container), but this import method uses a query to insert all data, which is very, very slow for large datasets (the last import using this method took more than 15 minutes). However, when using Docker, it is also possible to use Neo4j Admin Tools within the Docker container by using a volume to inject the data.
+
+# Seeding
+
+See the steps below on how to import the data using Docker Desktop. If you are able to map the import volume directly on the local filesystem, you can probably skip the archiving and volume importing steps.
+
+1. Run the Arvisan Input Parser with the `--csv` option to get a set of nodes (`nodes.csv`) and a set of relationships (`relationships.csv`). These can be found in the root of the input parser repository.
+2. Archive both `nodes.csv` and `relationships.csv` into a `tar.gz` file. You can do this with 7-Zip by first archiving the two files as a `tar` and then archiving the resulting `.tar` again as a `gzip`.
+3. In `./docker-compose.yml`, comment the line `restart: 'unless-stopped'` for the `neo4j` service, and uncomment the lines `restart: 'no'` and `entrypoint`.
+4. Start the Docker stack as defined in `./docker-compose.yml`, including the `neo4j` service. Don't forget to choose a database password. For PowerShell, you can set this password and simultaneously start the stack with the command `$env:NEO4J_PASSWORD = '<password>'; docker-compose up -d`. Then, stop the stack again.
+5. In Docker Desktop, go to the "Volumes" page. Here you should be able to find the `arvisan-backend_neo4j_import` volume (or something similar, ending with `neo4j_import`). In the "Actions" column, click the "Import" button. Then, select the just created `.tar.gz` archive by using the "Local file" option.
+![Docker_desktop_volume_import](https://github.com/Yoronex/arvisan-backend/assets/38660000/76ef4f2e-34d2-46c4-9153-a6ab2e41b3f9)
+6. Start the `neo4j` stack again. When the `neo4j` service has stopped, stop the stack and revert the changes you made to `./docker-compose.yml` in step 3.
+7. Start the stack again for a final time. Wait a few seconds for the database to fully start. You can now find Arvisan running at [http://localhost:5173](http://localhost:5173). When opening the page and logging in with the hardcoded credentials, the list of all domains should load correctly in the "Overview" modal. If this is the case, Arvisan is working correctly.
+
+# Debugging
+It can be the case that Arvisan is not working correctly and it is difficult to see where something goes wrong. In case you need to debug the database (for example to see whether the data was correctly injected), you can access the Neo4j instance directly by uncommenting the `ports` option in `./docker-compose.yml` for service `neo4j`. You can then find the Neo4j browser at [http://localhost:7474](http://localhost:7474). Log in with username `neo4j` and the password you chose in the environment variables when starting the Docker stack.
